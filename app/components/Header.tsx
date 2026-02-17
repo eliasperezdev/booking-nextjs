@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { logoutAction } from "../actions/auth";
 
 const navLinks = [
   { name: "Inicio", href: "/" },
@@ -10,7 +11,7 @@ const navLinks = [
   { name: "Contacto", href: "/contacto" },
 ];
 
-export default function Header() {
+export default function Header({ isLoggedIn }: { isLoggedIn: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -34,6 +35,35 @@ export default function Header() {
               </Link>
             ))}
           </div>
+
+          <div className="hidden md:flex items-center space-x-4">
+         {isLoggedIn ? (
+           // ESTADO LOGUEADO
+           <div className="flex items-center gap-4">
+             <Link href="/dashboard" className="text-sm font-medium hover:text-blue-600">
+               Mi Panel
+             </Link>
+             <form action={logoutAction}>
+               <button type="submit" className="text-sm text-red-600 hover:text-red-800">
+                 Salir
+               </button>
+             </form>
+             <div className="h-8 w-8 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 font-bold">
+               U
+             </div>
+           </div>
+         ) : (
+           // ESTADO NO LOGUEADO
+           <div className="flex items-center gap-4">
+             <Link href="/login" className="text-gray-600 hover:text-blue-600">
+               Ingresar
+             </Link>
+             <Link href="/register" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition">
+               Registrarse
+             </Link>
+           </div>
+         )}
+       </div>
 
           <div className="md:hidden flex items-center">
             <button

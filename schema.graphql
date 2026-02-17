@@ -1,0 +1,157 @@
+"""Exposes a URL that specifies the behavior of this scalar."""
+directive @specifiedBy(
+  """The URL that specifies the behavior of this scalar."""
+  url: String!
+) on SCALAR
+
+"""
+Indicates exactly one field must be supplied and this field must not be `null`.
+"""
+directive @oneOf on INPUT_OBJECT
+
+type Availability {
+  id: ID!
+  day_of_week: Int!
+  from_time: String!
+  to_time: String!
+  resourceId: Int!
+}
+
+type Booking {
+  id: ID!
+  from: DateTimeISO!
+  to: DateTimeISO!
+  status: String!
+  created_at: DateTimeISO!
+  userId: Int!
+  resource: Resource!
+}
+
+"""Estado actual de la reserva"""
+enum BookingStatus {
+  ACTIVE
+  CANCELLED
+}
+
+input CreateAvailabilityInput {
+  resourceId: Int!
+  dayOfWeek: Int!
+  fromTime: String!
+  toTime: String!
+}
+
+input CreateBookingInput {
+  resourceId: Int!
+  userId: Int!
+  from: DateTimeISO!
+  to: DateTimeISO!
+}
+
+input CreateServiceInput {
+  name: String!
+  durationMinutes: Int!
+  price: Float!
+  resourceId: Int!
+}
+
+input CreateTimeBlockInput {
+  resourceId: Int!
+  from: DateTimeISO!
+  to: DateTimeISO!
+  reason: String!
+}
+
+"""
+A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the
+`date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO
+8601 standard for representation of dates and times using the Gregorian
+calendar.This scalar is serialized to a string in ISO 8601 format and parsed
+from a string in ISO 8601 format.
+"""
+scalar DateTimeISO
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type LoginResponse {
+  token: String!
+  user: User!
+}
+
+type Mutation {
+  createResource(description: String, capacity: Int!, name: String!): Resource!
+  createBooking(data: CreateBookingInput!): Booking!
+  rescheduleBooking(data: RescheduleBookingInput!): Booking!
+  createAvailability(data: CreateAvailabilityInput!): Availability!
+  createTimeBlock(data: CreateTimeBlockInput!): TimeBlock!
+  createService(data: CreateServiceInput!): Service!
+  register(data: RegisterInput!): User!
+  login(data: LoginInput!): LoginResponse!
+  deleteAnyUser(userIdToDelete: Int!): Boolean!
+}
+
+type Query {
+  getAllResources: [Resource!]!
+  getResource(id: Int!): Resource
+  getUserBookings(futureOnly: Boolean = false, status: BookingStatus, userId: ID!): [Booking!]!
+  getResourceAvailability(resourceId: Int!): [Availability!]!
+  getTimeBlocks(resourceId: ID!): [TimeBlock!]!
+  getServicesByResource(resourceId: Int!): [Service!]!
+  getAllServices: [Service!]!
+  me: User!
+}
+
+input RegisterInput {
+  firstName: String!
+  lastName: String!
+  email: String!
+  password: String!
+}
+
+input RescheduleBookingInput {
+  bookingId: Int!
+  newFrom: DateTimeISO!
+  newTo: DateTimeISO!
+}
+
+type Resource {
+  id: ID!
+  name: String!
+  description: String
+  capacity: Int!
+  created_at: DateTimeISO!
+}
+
+type Service {
+  id: ID!
+  name: String!
+  duration_minutes: Int!
+  price: String!
+  resourceId: Int!
+}
+
+type TimeBlock {
+  id: ID!
+  from: DateTimeISO!
+  to: DateTimeISO!
+  reason: String
+  resourceId: Int!
+}
+
+type User {
+  id: ID!
+  firstName: String!
+  lastName: String!
+  email: String!
+  role: UserRole!
+  created_at: DateTimeISO!
+}
+
+"""Roles de usuario en el sistema"""
+enum UserRole {
+  USER
+  ADMIN
+}
+
