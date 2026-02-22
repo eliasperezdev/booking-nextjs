@@ -1,109 +1,113 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import esLocale from "@fullcalendar/core/locales/es";
 import CreateBookingModal from "./CreateBookingModal";
+import { getResourceEvents } from "@/app/actions/calendar";
 
-const RESOURCES = [
-  { id: "c1", name: "⚽ Cancha 1 (F5)", color: "blue", price: 50 },
-  { id: "c2", name: "⚽ Cancha 2 (F5)", color: "cyan", price: 50 },
-  { id: "p1", name: "🎾 Padel Central", color: "green", price: 60 },
-  { id: "s1", name: "🎉 Salón Eventos", color: "purple", price: 100 },
-];
+interface ResourceCalendarProps {
+  resources: { id: string; name: string }[];
+}
 
-const ALL_EVENTS: Record<string, any[]> = {
-  c1: [
-    { title: "Juan Perez", start: "2026-02-13T18:00:00", end: "2026-02-13T19:00:00", color: "#FBBF24", textColor: "#000" },
-    { title: "Torneo", start: "2026-02-13T20:00:00", end: "2026-02-13T23:00:00", color: "#2563EB" },
-  ],
-  c2: [],
-  p1: [],
-  s1: [],
-};
-
-export default function ResourceCalendar() {
-  const [selectedResource, setSelectedResource] = useState(RESOURCES[0].id);
+export default function ResourceCalendar({ resources }: ResourceCalendarProps) {
+  const [selectedResource, setSelectedResource] = useState(resources[0]?.id || "");
   const [events, setEvents] = useState<any[]>([]);
+  const [businessHours, setBusinessHours] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectionData, setSelectionData] = useState<{ start: Date; end: Date; resourceId: string } | null>(null);
 
-  useEffect(() => {
-    setEvents(ALL_EVENTS[selectedResource] || []);
-  }, [selectedResource]);
+  const currentRangeRef = useRef<{ start: string; end: string } | null>(null);
+
+  const fetchEventsRange = useCallback(async (resourceId: string, start: string, end: string) => {
+    if (!resourceId || !start || !end) return;
+
+    setIsLoading(true);
+    try {
+      const { events: newEvents, businessHours: newHours } = await getResourceEvents(resourceId, start, end);
+      setEvents(newEvents);
+      setBusinessHours(newHours);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleDatesSet = (dateInfo: any) => {
+    currentRangeRef.current = { start: dateInfo.startStr, end: dateInfo.endStr };
+    fetchEventsRange(selectedResource, dateInfo.startStr, dateInfo.endStr);
+  };
+
+  const handleResourceChange = (newResourceId: string) => {
+    setSelectedResource(newResourceId);
+    if (currentRangeRef.current) {
+      fetchEventsRange(newResourceId, currentRangeRef.current.start, currentRangeRef.current.end);
+    }
+  };
 
   const handleDateSelect = (selectInfo: any) => {
-    // Guardamos los datos de la selección
     setSelectionData({
       start: selectInfo.start,
       end: selectInfo.end,
       resourceId: selectedResource,
     });
-    
-    // Abrimos el modal
     setIsModalOpen(true);
-
-    // IMPORTANTE: Des-seleccionamos visualmente en el calendario para que no quede "azul" de fondo
     selectInfo.view.calendar.unselect();
   };
 
-  const handleCreateBooking = (newBooking: any) => {
-    // En una app real: await api.createBooking(newBooking)
-    
-    // Añadimos el evento al estado local para verlo al instante
-    setEvents((prev) => [...prev, newBooking]);
-    
-    alert(`Reserva creada para: ${newBooking.title} ($${newBooking.extendedProps.price})`);
+  const handleCreateBookingSuccess = () => {
+    setIsModalOpen(false);
+    if (currentRangeRef.current) {
+      fetchEventsRange(selectedResource, currentRangeRef.current.start, currentRangeRef.current.end);
+    }
   };
 
   return (
-    // 1. CONTENEDOR PRINCIPAL: Altura fija calculada.
-    // Restamos ~8rem (header + padding del layout) para que no se salga de la pantalla.
     <div className="flex flex-col bg-white rounded-xl shadow-sm border border-gray-200 h-[calc(100vh-8rem)]">
       
-      {/* 2. HEADER DEL CALENDARIO (Fijo, no scrollea) */}
       <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-white rounded-t-xl shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
-          {RESOURCES.map((resource) => (
+          {resources.map((resource) => (
             <button
               key={resource.id}
-              onClick={() => setSelectedResource(resource.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors whitespace-nowrap ${
+              onClick={() => handleResourceChange(resource.id)} // Usamos nuestro handler nuevo
+              disabled={isLoading}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors whitespace-nowrap flex items-center gap-2 ${
                 selectedResource === resource.id
                   ? "bg-gray-900 text-white"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
               }`}
             >
               {resource.name}
+              {isLoading && selectedResource === resource.id && (
+                <div className="animate-spin h-3 w-3 border-2 border-white border-t-transparent rounded-full"/>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {/* 3. CUERPO DEL CALENDARIO (Flexible) */}
-      {/* 'flex-1' toma el espacio restante. 'overflow-hidden' es CLAVE para contener a FullCalendar */}
-      <div className="flex-1 overflow-hidden relative p-2">
+      <div className={`flex-1 overflow-hidden relative p-2 transition-opacity duration-200 ${isLoading ? 'opacity-60' : 'opacity-100'}`}>
         <style jsx global>{`
-          .fc { height: 100%; width: 100%; } /* Fuerza al calendario a respetar el div padre */
+          .fc { height: 100%; width: 100%; }
           .fc-timegrid-slot { height: 3.5rem !important; }
-          .fc-col-header-cell-cushion { padding-top: 10px; padding-bottom: 10px; font-size: 0.85rem; }
-          .fc-header-toolbar { margin-bottom: 1rem !important; }
-          .fc-toolbar-title { font-size: 1.1rem !important; }
-          .fc-button { font-size: 0.75rem !important; padding: 0.25rem 0.5rem !important; }
+          .fc-event { border-radius: 4px; border: none; font-size: 0.75rem; padding: 2px; }
         `}</style>
         
         <FullCalendar
           plugins={[timeGridPlugin, interactionPlugin]}
           initialView="timeGridWeek"
           locale={esLocale}
-          firstDay={1}
+          firstDay={1} 
           slotMinTime="08:00:00"
-          slotMaxTime="23:59:00"
+          slotMaxTime="23:59:00" 
           allDaySlot={false}
-          slotDuration="00:30:00"
+          slotDuration="00:30:00" 
           
           headerToolbar={{
             left: 'prev,next today',
@@ -111,27 +115,41 @@ export default function ResourceCalendar() {
             right: 'timeGridWeek,timeGridDay'
           }}
           
-          events={events}
+          events={events} 
+          datesSet={handleDatesSet} 
           
-          // IMPORTANTE: height="100%" le dice "ocupa lo que te de tu padre (flex-1)"
+          businessHours={businessHours} 
+          selectConstraint="businessHours"
+          
           height="100%"
           expandRows={true}
           nowIndicator={true}
 
-          selectable={true}       // Permite arrastrar/seleccionar
-          selectMirror={true}     // Muestra una "sombra" mientras arrastras
-          select={handleDateSelect} // Dispara nuestro handler
+          selectable={true}
+          selectMirror={true} 
+          select={handleDateSelect} 
           
-          eventClick={(info) => alert(`Editar reserva de: ${info.event.title}`)}
-        
+          selectOverlap={(event) => {
+            if (event.extendedProps.type === 'block') {
+              return false;
+            }
+            return true;
+          }}
+
+          eventClick={(info) => {
+             if (info.event.extendedProps.type === 'block') return;
+             alert(`Reserva de: ${info.event.title}\nEstado: ${info.event.extendedProps.status}`);
+          }}
         />
       </div>
+
       <CreateBookingModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onConfirm={handleCreateBooking}
+        onConfirm={handleCreateBookingSuccess}
         initialData={selectionData}
-        resources={RESOURCES}
+        resources={resources} 
+        selectedResourceId={selectedResource}
       />
     </div>
   );

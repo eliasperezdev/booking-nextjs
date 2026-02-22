@@ -1,7 +1,10 @@
+import { getAllResourcesAction } from "./actions/resources";
 import FeaturedCourts from "./components/FeaturedCourts";
 import HeroSearch from "./components/HeroSearch";
 
-export default function Home() {
+export default async function Home() {
+
+    const resources = await getAllResourcesAction();
   return (
     <div className="flex flex-col min-h-screen">
       <section className="relative bg-blue-900 text-white pt-16 pb-32 px-4">
@@ -19,7 +22,7 @@ export default function Home() {
       </section>
 
       <div className="-mt-24 mb-12">
-         <HeroSearch />
+         <HeroSearch resources={resources} />
       </div>
 
       <FeaturedCourts />

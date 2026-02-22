@@ -1,39 +1,38 @@
-// src/lib/graphql.ts
 import { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import { print } from "graphql";
 
-// Definimos la URL base (idealmente desde .env)
 const GRAPHQL_ENDPOINT = process.env.NEXT_PUBLIC_GRAPHQL_API || "http://localhost:4000/graphql";
 
 export async function fetchGraphQL<TResult, TVariables>(
   document: TypedDocumentNode<TResult, TVariables>,
   variables?: TVariables,
-  options?: RequestInit & { next?: NextFetchRequestConfig } // Para revalidate y tags
+  options?: RequestInit & { next?: NextFetchRequestConfig } 
 ): Promise<TResult> {
   
   const response = await fetch(GRAPHQL_ENDPOINT, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      // "Authorization": `Bearer ${token}`, 
+      ...options?.headers,
     },
     body: JSON.stringify({
       query: print(document),
       variables,
     }),
-    ...options, // Pasamos opciones de caché de Next.js
+    
   });
 
-  if (!response.ok) {
-    throw new Error(`Error de red: ${response.statusText}`);
-  }
-
   const json = await response.json();
+    
+  if (!response.ok) {
+      console.error("❌ Error GraphQL Detallado:", JSON.stringify(json, null, 2));
+      const errorMessage = json.errors?.[0]?.message || response.statusText;
+      throw new Error(`Error GraphQL (${response.status}): ${errorMessage}`);
+    }
 
-  if (json.errors) {
-    const errorMessage = json.errors[0]?.message || "Error en GraphQL";
-    throw new Error(errorMessage);
-  }
-
+    if (json.errors) {
+      console.error("❌ Error GraphQL Ejecución:", json.errors);
+      throw new Error(json.errors[0].message);
+    }
   return json.data;
 }

@@ -1,28 +1,53 @@
-"use client";
-
-import { useState } from "react";
+'use client';
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type SearchType = "sport" | "event";
 
-export default function HeroSearch() {
+export default function HeroSearch({ resources }: { resources: any }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<SearchType>("sport");
+
+
+  
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
-  const [activity, setActivity] = useState("futbol5");
+  const [resource, setResource] = useState<number | null>(null);
 
-  const hours = Array.from({ length: 12 }, (_, i) => i + 12);
+  useEffect(() => {
+    if (resources?.data?.length > 0) {
+      setResource(resources.data[0].id);
+    }
+  }, [resources?.data]);
+
+  const hours = Array.from({ length: 16 }, (_, i) => i + 8); 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log({ activeTab, activity, date, time });
-    alert(`Buscando turno para: ${activity} el ${date} a las ${time}:00hs`);
+    
+    if (!date) {
+      alert("Por favor selecciona una fecha");
+      return;
+    }
+
+    const params = new URLSearchParams();
+    params.set("date", date);
+    params.set("resourceId", resource?.toString() || "");
+    if (time) params.set("time", time);
+
+    console.log(`/search?${params.toString()}`);
+    router.push(`/search?${params.toString()}`);
   };
+
+  const today = new Date().toISOString().split("T")[0];
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 translate-y-8 relative z-10">
+      
       <div className="flex space-x-2 mb-2">
         <button
           onClick={() => setActiveTab("sport")}
+          type="button"
           className={`flex items-center px-6 py-2 rounded-full text-sm font-medium transition-colors ${
             activeTab === "sport"
               ? "bg-blue-600 text-white shadow-lg"
@@ -33,6 +58,7 @@ export default function HeroSearch() {
         </button>
         <button
           onClick={() => setActiveTab("event")}
+          type="button"
           className={`flex items-center px-6 py-2 rounded-full text-sm font-medium transition-colors ${
             activeTab === "event"
               ? "bg-blue-600 text-white shadow-lg"
@@ -55,18 +81,16 @@ export default function HeroSearch() {
                 ¿Qué jugamos?
               </label>
               <div className="flex items-center">
-                <svg className="w-5 h-5 text-gray-400 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
                 <select
-                  value={activity}
-                  onChange={(e) => setActivity(e.target.value)}
-                  className="w-full bg-transparent font-semibold text-gray-800 focus:outline-none appearance-none cursor-pointer"
+                  value={resource ?? ""}
+                   onChange={(e) => setResource(Number(e.target.value))}
+                  className="w-full bg-transparent font-bold text-lg text-gray-800 focus:outline-none appearance-none cursor-pointer py-1"
                 >
-                  <option value="futbol5">Fútbol 5</option>
-                  <option value="padel">Pádel</option>
-                  <option value="voley">Vóley</option>
+                  {resources.data.map((res: any) => (
+                    <option key={res.id} value={res.id}>
+                      {res.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -75,10 +99,10 @@ export default function HeroSearch() {
                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
                  Tipo de Evento
                </label>
-               <select className="w-full bg-transparent font-semibold text-gray-800 focus:outline-none appearance-none cursor-pointer">
-                 <option>Cumpleaños</option>
-                 <option>Torneo</option>
-                 <option>Empresarial</option>
+               <select className="w-full bg-transparent font-bold text-lg text-gray-800 focus:outline-none appearance-none cursor-pointer py-1">
+                 <option>🎂 Cumpleaños</option>
+                 <option>🏆 Torneo</option>
+                 <option>💼 Empresarial</option>
                </select>
              </div>
           )}
@@ -90,26 +114,24 @@ export default function HeroSearch() {
             <input
               type="date"
               value={date}
-              min={new Date().toISOString().split("T")[0]}
+              min={today}
+              required
               onChange={(e) => setDate(e.target.value)}
-              className="w-full bg-transparent font-semibold text-gray-800 focus:outline-none cursor-pointer"
+              className="w-full bg-transparent font-bold text-lg text-gray-800 focus:outline-none cursor-pointer py-1"
             />
           </div>
 
           <div className="relative flex-1 p-4 hover:bg-gray-50 transition-colors">
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
-              Hora Entrada
+              Hora (Opcional)
             </label>
             <div className="flex items-center">
-              <svg className="w-5 h-5 text-gray-400 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
               <select
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="w-full bg-transparent font-semibold text-gray-800 focus:outline-none appearance-none cursor-pointer"
+                className="w-full bg-transparent font-bold text-lg text-gray-800 focus:outline-none appearance-none cursor-pointer py-1"
               >
-                <option value="">Seleccionar...</option>
+                <option value="">-- Cualquiera --</option>
                 {hours.map((h) => (
                   <option key={h} value={h}>
                     {h}:00 hs
@@ -119,10 +141,10 @@ export default function HeroSearch() {
             </div>
           </div>
 
-          <div className="p-2 md:pr-2">
+          <div className="p-3 md:pr-3">
             <button
               type="submit"
-              className="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-all duration-200 flex items-center justify-center gap-2"
+              className="w-full md:w-auto bg-gray-900 hover:bg-black text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center gap-2 transform active:scale-95"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />

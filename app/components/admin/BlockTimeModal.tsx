@@ -1,40 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useFormState, useFormStatus } from "react-dom";
+import { createTimeBlockAction } from "@/app/actions/time-blocks"; // <--- Importamos la action
 
 interface BlockTimeModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (data: any) => void;
   resources: { id: string; name: string }[];
 }
 
 export type BlockType = "maintenance" | "holiday" | "event";
 
-export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }: BlockTimeModalProps) {
+const initialState = {
+  message: null,
+  success: false,
+};
+
+function SubmitButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={disabled || pending}
+      className="px-4 py-2 text-sm font-bold text-white bg-gray-900 rounded-lg hover:bg-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg flex items-center gap-2"
+    >
+      {pending && (
+        <svg className="animate-spin h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+      )}
+      {pending ? "Guardando..." : "Confirmar Bloqueo"}
+    </button>
+  );
+}
+
+export default function BlockTimeModal({ isOpen, onClose, resources }: BlockTimeModalProps) {
   const [type, setType] = useState<BlockType>("maintenance");
   const [isAllDay, setIsAllDay] = useState(false);
   const [affectAllResources, setAffectAllResources] = useState(false);
-  
   const [selectedResourceId, setSelectedResourceId] = useState(resources[0]?.id || "");
+  
   const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("12:00");
   const [reason, setReason] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+
+  const [state, formAction] = useFormState(createTimeBlockAction, initialState);
+
+  useEffect(() => {
+    if (state.success) {
+      setDate("");
+      setReason("");
+      onClose();
+      state.success = false;
+      state.message = null;
+    }
+  }, [state.success, onClose]);
 
   if (!isOpen) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    // ... tu lógica de envío
-    setTimeout(() => {
-        onConfirm({ type, isAllDay, affectAllResources, selectedResourceId, date, startTime, endTime, reason });
-        setIsLoading(false);
-        onClose();
-    }, 1000);
-  };
 
   const typeConfig = {
     maintenance: { color: "bg-red-50 text-red-700 border-red-200", icon: "🛠️", label: "Mantenimiento" },
@@ -43,16 +68,19 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
   };
 
   return (
-    // 1. OVERLAY: z-50 y items-center (o items-end para estilo bottom-sheet si prefieres)
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       
-      {/* 2. CONTENEDOR PRINCIPAL: Flex Column + Max Height + Overflow Hidden */}
       <form 
-        onSubmit={handleSubmit}
+        action={formAction} // <--- Conectamos el form
         className="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
       >
+        {/* INPUTS OCULTOS (Para enviar los estados de React al servidor) */}
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="isAllDay" value={isAllDay.toString()} />
+        <input type="hidden" name="affectAllResources" value={affectAllResources.toString()} />
+        {/* Si afecta a todos, podríamos enviar un flag o manejarlo en el server */}
         
-        {/* --- HEADER (FIJO) --- */}
+        {/* HEADER */}
         <div className="px-5 py-4 border-b border-gray-100 flex justify-between items-center shrink-0">
           <h3 className="text-lg font-bold text-gray-900">Bloquear Horario</h3>
           <button type="button" onClick={onClose} className="p-1 hover:bg-gray-100 rounded-full text-gray-400 hover:text-gray-600 transition-colors">
@@ -62,16 +90,22 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
           </button>
         </div>
 
-        {/* --- BODY (SCROLLABLE) --- */}
-        {/* Aquí está el truco: overflow-y-auto permite scroll interno */}
+        {/* BODY */}
         <div className="p-5 overflow-y-auto space-y-5 custom-scrollbar">
           
-          {/* Tipo de Bloqueo (Botones más compactos) */}
+          {/* Mensaje de Error Server */}
+          {state.message && !state.success && (
+             <div className="p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
+               ⚠️ {state.message}
+             </div>
+          )}
+
+          {/* Tipo de Bloqueo */}
           <div className="grid grid-cols-3 gap-2">
             {(Object.keys(typeConfig) as BlockType[]).map((t) => (
               <button
                 key={t}
-                type="button"
+                type="button" // Importante: type button para no enviar el form
                 onClick={() => setType(t)}
                 className={`flex flex-col items-center justify-center p-2 rounded-lg border transition-all ${
                   type === t
@@ -103,21 +137,21 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
             </button>
           </div>
 
-          {/* Selector de Recurso (Condicional) */}
-          {!affectAllResources && (
-            <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Recurso</label>
-              <select
-                value={selectedResourceId}
-                onChange={(e) => setSelectedResourceId(e.target.value)}
-                className="w-full bg-white border border-gray-300 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                {resources.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
-            </div>
-          )}
+          {/* Selector de Recurso */}
+          {/* Si afecta a todos, ocultamos o deshabilitamos el select */}
+          <div className={affectAllResources ? "opacity-50 pointer-events-none" : ""}>
+            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Recurso</label>
+            <select
+              name="resourceId" // Este name es el que lee el formData
+              value={selectedResourceId}
+              onChange={(e) => setSelectedResourceId(e.target.value)}
+              className="w-full bg-white border border-gray-300 rounded-lg py-2 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              {resources.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          </div>
 
           {/* Fecha y Hora */}
           <div className="grid grid-cols-2 gap-4">
@@ -125,6 +159,7 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
               <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Fecha</label>
               <input
                 type="date"
+                name="date"
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -149,7 +184,8 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
                   <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Inicio</label>
                   <input
                     type="time"
-                    required
+                    name="startTime"
+                    required={!isAllDay}
                     value={startTime}
                     onChange={(e) => setStartTime(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg py-2 px-3 text-sm"
@@ -159,7 +195,8 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
                   <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Fin</label>
                   <input
                     type="time"
-                    required
+                    name="endTime"
+                    required={!isAllDay}
                     value={endTime}
                     onChange={(e) => setEndTime(e.target.value)}
                     className="w-full border border-gray-300 rounded-lg py-2 px-3 text-sm"
@@ -173,6 +210,7 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
           <div>
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Motivo</label>
             <textarea
+              name="reason"
               rows={2}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -182,7 +220,7 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
           </div>
         </div>
 
-        {/* --- FOOTER (FIJO) --- */}
+        {/* FOOTER */}
         <div className="px-5 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50 shrink-0 rounded-b-xl">
           <button
             type="button"
@@ -191,13 +229,9 @@ export default function BlockTimeModal({ isOpen, onClose, onConfirm, resources }
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={isLoading || !date}
-            className="px-4 py-2 text-sm font-bold text-white bg-gray-900 rounded-lg hover:bg-black transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
-          >
-            {isLoading ? "..." : "Confirmar"}
-          </button>
+          
+          {/* Usamos el componente SubmitButton para mostrar loading */}
+          <SubmitButton disabled={!date} />
         </div>
 
       </form>

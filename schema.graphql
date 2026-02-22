@@ -24,13 +24,29 @@ type Booking {
   status: String!
   created_at: DateTimeISO!
   userId: Int!
+  user: User!
   resource: Resource!
+}
+
+type BookingPending {
+  resourceId: Float!
+  resourceName: String!
+  resourceDescription: String
+  from: DateTimeISO!
+  to: DateTimeISO!
+  expiresIn: Float!
 }
 
 """Estado actual de la reserva"""
 enum BookingStatus {
   ACTIVE
   CANCELLED
+}
+
+input CheckAvailabilityInput {
+  from: DateTimeISO!
+  to: DateTimeISO!
+  resourceId: ID!
 }
 
 input CreateAvailabilityInput {
@@ -82,6 +98,7 @@ type LoginResponse {
 
 type Mutation {
   createResource(description: String, capacity: Int!, name: String!): Resource!
+  holdBookingSlot(to: DateTimeISO!, from: DateTimeISO!, resourceId: ID!): Boolean!
   createBooking(data: CreateBookingInput!): Booking!
   rescheduleBooking(data: RescheduleBookingInput!): Booking!
   createAvailability(data: CreateAvailabilityInput!): Availability!
@@ -93,9 +110,13 @@ type Mutation {
 }
 
 type Query {
+  getAvailableResources(data: CheckAvailabilityInput!): [Resource!]!
   getAllResources: [Resource!]!
   getResource(id: Int!): Resource
-  getUserBookings(futureOnly: Boolean = false, status: BookingStatus, userId: ID!): [Booking!]!
+  meBookingPending: BookingPending
+  getUserBookings(futureOnly: Boolean = false, status: BookingStatus): [Booking!]!
+  getBookingsByResource(dateTo: DateTimeISO, dateFrom: DateTimeISO, resourceId: Int!): [Booking!]!
+  getAllBookings(to: DateTimeISO!, from: DateTimeISO!): [Booking!]!
   getResourceAvailability(resourceId: Int!): [Availability!]!
   getTimeBlocks(resourceId: ID!): [TimeBlock!]!
   getServicesByResource(resourceId: Int!): [Service!]!
@@ -122,6 +143,7 @@ type Resource {
   description: String
   capacity: Int!
   created_at: DateTimeISO!
+  services: [Service!]!
 }
 
 type Service {
