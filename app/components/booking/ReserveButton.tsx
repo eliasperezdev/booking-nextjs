@@ -14,32 +14,28 @@ export default function ReserveButton({
   const router = useRouter();
 
   const handleReserve = async () => {
-
-    console.log("Reservando recurso:", resourceId, "desde:", from, "hasta:", to);
-
-       const res=  await fetch("http://192.168.1.102:4000/graphql", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-            query: `
-            mutation HoldBookingSlot($to: DateTimeISO!, $from: DateTimeISO!, $resourceId: ID!) {
-  holdBookingSlot(to: $to, from: $from, resourceId: $resourceId)
-}
-            `,
-            variables: {
-            resourceId: Number(resourceId),
-            from,
-            to
-            }
-        })
-        });
+      const res=  await fetch("http://localhost:4000/graphql", {
+      method: "POST",
+      headers: {
+          "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+          query: `
+          mutation HoldBookingSlot($to: DateTimeISO!, $from: DateTimeISO!, $resourceId: ID!) {
+            holdBookingSlot(to: $to, from: $from, resourceId: $resourceId)
+          }
+          `,
+          variables: {
+          resourceId: Number(resourceId),
+          from,
+          to
+          }
+      })
+    });
 
     const json = await res.json();
 
-    console.log("Respuesta de la reserva:", json);
 
     if (json) {
       router.push(`/booking`);

@@ -14,6 +14,7 @@ export default async function BookingCheckoutPage() {
 
   const allCookies = cookieStore.getAll();
 console.log("Todas las cookies:", allCookies);
+  console.log(pendingBooking.data);
   
   
 
@@ -31,7 +32,7 @@ console.log("Todas las cookies:", allCookies);
     <div className="min-h-screen bg-gray-50 py-12 px-4">
       <div className="max-w-3xl mx-auto">
         <PendingBookingClient 
-          booking={pendingBooking} 
+          booking={pendingBooking.data} 
           isLoggedIn={isLoggedIn} 
         />
       </div>

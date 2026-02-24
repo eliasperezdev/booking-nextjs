@@ -54,7 +54,6 @@ export async function createBookingAction(
       {
         data: {
           resourceId: resourceId,
-          userId: myUserId,
           from: fromISO,
           to: toISO,
         },
@@ -161,6 +160,94 @@ return {
     return { 
       success: false, 
       message: error.message || "Error al reservar el slot" 
+    };
+  }
+}
+
+export async function createBookingUserAction(date:string, time: string, resourceId: number): Promise<ActionState> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("auth_token")?.value;
+  const sessionCookie = cookieStore.get("sessionId")?.value;
+
+  if (!token) return { success: false, message: "Sesión expirada" };
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+
+  if (sessionCookie) {
+    headers.Cookie = `sessionId=${sessionCookie}`;
+  }
+
+  try {
+    const startTime = date as string;
+    const endTime = time as string;
+    const resourceIdNum = resourceId as number;
+    console.log(sessionCookie);
+    
+
+    await fetchGraphQL(
+      CREATE_BOOKING_MUTATION,
+      {
+        data: {
+          resourceId: resourceIdNum,
+          from: startTime,
+          to: endTime,
+        },
+      },
+      {
+      headers
+      }
+    );
+
+    return { success: true, message: "Reserva creada con éxito" };
+
+  } catch (error: any) {
+    console.error("Booking Error:", error);
+    return { success: false, message: error.message || "Error al crear reserva" };
+  }
+}
+
+const ME_BOOKING = graphql(`
+  query GetUserBookings($futureOnly: Boolean, $status: BookingStatus) {
+    getUserBookings(futureOnly: $futureOnly, status: $status) {
+      id
+      from
+      to
+      status
+      resource {
+        id
+        name
+        capacity
+      }
+    }
+  }
+`);
+
+
+export async function getMeBookingAction(): Promise<ActionState> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("auth_token")?.value;
+
+  if (!token) return { success: false, message: "No autorizado" };
+  try {
+    const response = await fetchGraphQL(
+      ME_BOOKING,
+      {},
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    return { 
+      success: true, 
+      message: "Datos de reserva pendiente obtenidos con éxito",
+      data: response
+    };
+  } catch (error: any) {
+    console.error(error);
+    return { 
+      success: false, 
+      message: error.message || "Error al obtener los datos de reserva pendiente" 
     };
   }
 }

@@ -23,6 +23,9 @@ export async function fetchGraphQL<TResult, TVariables>(
   });
 
   const json = await response.json();
+
+  console.log(json);
+  
     
   if (!response.ok) {
       console.error("❌ Error GraphQL Detallado:", JSON.stringify(json, null, 2));

@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { formatTime, formatDateFriendly } from "../../lib/dates";
+import { createBookingUserAction } from "@/app/actions/bookings";
+import { useRouter } from "next/navigation";
 
 interface PendingBooking {
   expiresIn: number;
@@ -21,6 +23,7 @@ interface Props {
 export default function PendingBookingClient({ booking, isLoggedIn }: Props) {
   const [timeLeft, setTimeLeft] = useState(booking.expiresIn);
   const [isConfirming, setIsConfirming] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     if (timeLeft <= 0) return;
@@ -39,9 +42,13 @@ export default function PendingBookingClient({ booking, isLoggedIn }: Props) {
   const timeDisplay = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
 
   const handleConfirm = async () => {
-    setIsConfirming(true);
-    // Aquí llamarías a tu Server Action definitiva: confirmBookingAction()
-    // alert("¡Reserva confirmada!");
+    const response = await createBookingUserAction(booking.from, booking.to, booking.resourceId);
+    if (response.success) {
+      router.push("/bookings");
+    } else {
+      alert(response.message || "Error al confirmar la reserva");
+      setIsConfirming(false);
+    }
   };
 
   return (
